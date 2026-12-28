@@ -1,0 +1,2372 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StockForge Studio — Code-to-Video (2K/4K 60fps) & Image Upscaler</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --bg-elevated: #111520;
+      --bg-card: #151a27;
+      --bg-input: #0d111a;
+      --border: #232b3e;
+      --border-focus: #10b981;
+      --text: #eef2f7;
+      --text-muted: #93a0b8;
+      --text-dim: #64728c;
+      --accent: #10b981;
+      --accent-hover: #0ea572;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --secondary: #8b5cf6;
+      --secondary-soft: rgba(139, 92, 246, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.12);
+      --danger: #ef4444;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+      --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Ambient subtle glow */
+    body::before {
+      content: "";
+      position: fixed;
+      top: -180px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 900px;
+      height: 400px;
+      background: radial-gradient(ellipse at center, rgba(16, 185, 129, 0.08), rgba(139, 92, 246, 0.05) 45%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 16px 20px 40px;
+    }
+
+    /* Header & Nav */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      background: rgba(17, 21, 32, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #10b981, #8b5cf6);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .brand-text p {
+      margin: 0;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--bg-input);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .nav-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.18s ease;
+    }
+
+    .nav-tab:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .nav-tab.active {
+      color: #fff;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(139, 92, 246, 0.2));
+      box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.45);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      white-space: nowrap;
+    }
+
+    .badge.secondary {
+      background: var(--secondary-soft);
+      color: #c4b5fd;
+      border-color: rgba(139, 92, 246, 0.3);
+    }
+
+    .badge.warn {
+      background: var(--warn-soft);
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.3);
+    }
+
+    /* Views */
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* Grids */
+    .studio-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .upscale-grid {
+      display: grid;
+      grid-template-columns: 330px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .studio-grid,
+      .upscale-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin: 0 0 10px;
+    }
+
+    /* Controls */
+    .preset-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .chip-btn {
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .chip-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .chip-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #6ee7b7;
+    }
+
+    label.field-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--bg-input);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    textarea.code-editor {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      min-height: 310px;
+      resize: vertical;
+      tab-size: 2;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 560px) {
+      .form-grid-3 {
+        grid-template-columns: 1fr;
+      }
+      .form-grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field {
+      margin-bottom: 11px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #1d2436;
+      border-color: #36415c;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border-color: #10b981;
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #0ea572, #047857);
+      border-color: #34d399;
+    }
+
+    .btn-secondary {
+      background: linear-gradient(135deg, #7c3aed, #6d28d9);
+      border-color: #8b5cf6;
+      color: #fff;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #6d28d9, #5b21b6);
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    /* Preview Canvas Stage */
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      background: #07090d;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      min-height: 260px;
+    }
+
+    .stage-wrap.checkerboard {
+      background-image:
+        linear-gradient(45deg, #1b2232 25%, transparent 25%),
+        linear-gradient(-45deg, #1b2232 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1b2232 75%),
+        linear-gradient(-45deg, transparent 75%, #1b2232 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+      background-color: #101521;
+    }
+
+    #videoPreviewCanvas {
+      max-width: 100%;
+      max-height: 460px;
+      width: auto;
+      height: auto;
+      display: block;
+    }
+
+    #htmlPreviewFrame {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 460px;
+      border: 0;
+      display: none;
+      background: transparent;
+    }
+
+    .playback-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      padding: 8px 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .time-readout {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      min-width: 96px;
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    /* Error Box */
+    .error-banner {
+      display: none;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      white-space: pre-wrap;
+    }
+
+    .error-banner.visible {
+      display: block;
+    }
+
+    /* Progress bar */
+    .progress-wrap {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+    }
+
+    .progress-wrap.visible {
+      display: block;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-input);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #10b981, #8b5cf6);
+      transition: width 0.12s linear;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Info Strip */
+    .info-note {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(139, 92, 246, 0.08);
+      border: 1px solid rgba(139, 92, 246, 0.24);
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    .info-note.amber {
+      background: rgba(245, 158, 11, 0.08);
+      border-color: rgba(245, 158, 11, 0.28);
+      color: #fde68a;
+    }
+
+    /* Upscaler Dropzone & Compare Slider */
+    .dropzone {
+      border: 2px dashed #313d59;
+      border-radius: 10px;
+      padding: 18px 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      background: var(--bg-input);
+      margin-bottom: 12px;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(16, 185, 129, 0.06);
+    }
+
+    .dropzone p {
+      margin: 6px 0 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .compare-container {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      min-height: 300px;
+      background-image:
+        linear-gradient(45deg, #161c2a 25%, transparent 25%),
+        linear-gradient(-45deg, #161c2a 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #161c2a 75%),
+        linear-gradient(-45deg, transparent 75%, #161c2a 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+      background-color: #0d111a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .compare-canvas-wrap {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+    }
+
+    .compare-canvas-wrap canvas {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      display: block;
+    }
+
+    #compareAfterWrap {
+      clip-path: inset(0 0 0 50%);
+    }
+
+    .compare-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: #10b981;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .compare-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      background: #10b981;
+      color: #041b13;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 13px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    }
+
+    .compare-label {
+      position: absolute;
+      top: 10px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(9, 11, 16, 0.78);
+      border: 1px solid var(--border);
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .compare-label.left { left: 10px; color: #cbd5e1; }
+    .compare-label.right { right: 10px; color: #6ee7b7; }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .stat-grid { grid-template-columns: 1fr; }
+    }
+
+    .stat-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+
+    .stat-box .lbl {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 2px;
+    }
+
+    .stat-box .val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* Guide tab */
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 860px) {
+      .guide-grid { grid-template-columns: 1fr; }
+    }
+
+    table.cmp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      margin-top: 8px;
+    }
+
+    table.cmp-table th,
+    table.cmp-table td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    table.cmp-table th {
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 11.5px;
+      background: var(--bg-card);
+    }
+
+    .code-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #a7f3d0;
+      overflow-x: auto;
+      white-space: pre;
+      margin: 8px 0;
+    }
+
+    .step-list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      color: #cbd5e1;
+      font-size: 13px;
+    }
+
+    .step-list li {
+      margin-bottom: 8px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #131b2b;
+      border: 1px solid var(--accent);
+      color: #ecfdf5;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(14px);
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 999;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="23 7 16 12 23 17 23 7"></polygon>
+            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>StockForge Studio</h1>
+          <p>Code-to-Video (2K/4K 60fps) &amp; Image Upscaler — Ready for Offline &amp; Blogspot</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Navigasi Tools">
+        <button class="nav-tab active" data-tab="video" role="tab" aria-selected="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          Video Studio
+        </button>
+        <button class="nav-tab" data-tab="image" role="tab" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+          Image Upscaler
+        </button>
+        <button class="nav-tab" data-tab="guide" role="tab" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+          Pasang di Blogspot
+        </button>
+      </nav>
+    </header>
+
+    <!-- ===================== TAB 1: VIDEO STUDIO ===================== -->
+    <section id="tab-video" class="tab-panel active">
+      <div class="studio-grid">
+        <!-- LEFT: CODE EDITOR -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Editor Kode Animasi</h2>
+            <span class="badge" id="editorModeBadge">Auto: Canvas 2D JS</span>
+          </div>
+          <p class="card-sub">Mendukung <strong>2 mode otomatis</strong>: tempel kode <code>draw(ctx, w, h, t, dur, text)</code> (Canvas JS) <strong>atau</strong> langsung tempel kode <strong>HTML / CSS / SVG</strong> lengkap.</p>
+
+          <div class="preset-row" id="videoPresetRow">
+            <button class="chip-btn active" data-preset="goldTitle">Gold Title Kinetic</button>
+            <button class="chip-btn" data-preset="neonWave">Neon Wave Loop</button>
+            <button class="chip-btn" data-preset="lowerThird">Minimal Lower Third</button>
+            <button class="chip-btn" data-preset="bokehLoop">Gold Bokeh Loop</button>
+            <button class="chip-btn" data-preset="svgFrame">Contoh HTML/SVG</button>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="customTextInput"><span>Teks Utama (variabel <code>text</code>)</span></label>
+            <input type="text" id="customTextInput" value="CREATIVE MOTION" placeholder="Masukkan teks judul animasi..." />
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="codeEditor">
+              <span>Kode Render Frame</span>
+              <span style="color: var(--text-dim);">Auto-preview saat diedit</span>
+            </label>
+            <textarea id="codeEditor" class="code-editor" spellcheck="false"></textarea>
+            <div id="codeError" class="error-banner"></div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary btn-sm" id="runCodeBtn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+              Jalankan Preview
+            </button>
+            <button class="btn btn-sm" id="resetCodeBtn">Reset Template</button>
+            <button class="btn btn-sm" id="copyCodeBtn">Salin Kode</button>
+          </div>
+        </div>
+
+        <!-- RIGHT: PREVIEW + EXPORT -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Preview &amp; Ekspor Video</h2>
+            <span class="badge secondary" id="videoSpecBadge">1920×1080 • 60 fps</span>
+          </div>
+
+          <div class="stage-wrap checkerboard" id="stageWrap">
+            <canvas id="videoPreviewCanvas" width="1280" height="720"></canvas>
+            <iframe id="htmlPreviewFrame" sandbox="allow-scripts" title="Preview HTML/SVG"></iframe>
+          </div>
+
+          <div class="playback-bar">
+            <button class="btn btn-sm" id="playPauseBtn" title="Play / Pause">Pause</button>
+            <button class="btn btn-sm" id="restartBtn" title="Ulang dari awal">⟲</button>
+            <input type="range" id="timeScrubber" min="0" max="5" step="0.01" value="0" aria-label="Timeline video" />
+            <span class="time-readout" id="timeReadout">0.00 / 5.00s</span>
+          </div>
+
+          <div style="margin-top: 14px;" class="form-grid-3">
+            <div class="field">
+              <label class="field-label" for="videoResSelect">Resolusi Output</label>
+              <select id="videoResSelect">
+                <option value="1280x720">720p Preview (1280×720)</option>
+                <option value="1920x1080" selected>Full HD (1920×1080)</option>
+                <option value="2560x1440">2K QHD (2560×1440)</option>
+                <option value="3840x2160">4K UHD (3840×2160)</option>
+                <option value="1080x1920">Vertical Reels (1080×1920)</option>
+                <option value="2160x3840">Vertical 4K (2160×3840)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="videoFpsSelect">Frame Rate</label>
+              <select id="videoFpsSelect">
+                <option value="30">30 fps</option>
+                <option value="60" selected>60 fps (Ultra Smooth)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="videoDurInput">Durasi (detik)</label>
+              <input type="number" id="videoDurInput" min="1" max="30" step="1" value="5" />
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label class="field-label" for="videoBgSelect">Mode Background</label>
+              <select id="videoBgSelect">
+                <option value="solid" selected>Solid / Dari Kode</option>
+                <option value="green">Chroma Key Green (#00b140)</option>
+                <option value="transparent">Transparan (Cek Grid)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="videoFormatSelect">Format Rekam Browser</label>
+              <select id="videoFormatSelect">
+                <option value="auto" selected>Otomatis (MP4/WebM terbaik)</option>
+                <option value="mp4">Prioritas MP4 (H.264 bila didukung)</option>
+                <option value="webm">WebM (VP9 / VP8)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top: 4px;">
+            <button class="btn btn-primary" id="exportVideoBtn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              Render &amp; Download Video
+            </button>
+            <button class="btn btn-secondary" id="exportFrameBtn">Download Frame PNG</button>
+          </div>
+
+          <div id="videoProgressWrap" class="progress-wrap">
+            <div class="progress-meta">
+              <span id="videoProgressLabel">Menyiapkan renderer...</span>
+              <span id="videoProgressPct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="videoProgressFill" class="progress-fill"></div>
+            </div>
+          </div>
+
+          <div class="info-note amber">
+            <strong>Catatan Stok (Adobe Stock / Shutterstock):</strong> Versi browser merekam langsung ke <code>.mp4</code> atau <code>.webm</code> (tergantung dukungan codec browser Chrome/Edge terbaru). Browser belum mendukung ekspor native <strong>ProRes 4444 .MOV (Alpha)</strong>; untuk overlay transparan ProRes 4444 asli, gunakan workflow lokal Node.js + Playwright + FFmpeg.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 2: IMAGE UPSCALER ===================== -->
+    <section id="tab-image" class="tab-panel">
+      <div class="upscale-grid">
+        <!-- LEFT: SETTINGS -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Pengaturan Upscale</h2>
+            <span class="badge">Client-Side 100%</span>
+          </div>
+
+          <div class="dropzone" id="imageDropzone" tabindex="0" role="button" aria-label="Upload gambar">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <p><strong>Klik atau drag &amp; drop gambar</strong><br />PNG, JPG, WebP — tidak di-upload ke server</p>
+            <input type="file" id="imageFileInput" accept="image/png,image/jpeg,image/webp" hidden />
+          </div>
+
+          <div class="btn-row" style="margin-bottom: 12px;">
+            <button class="btn btn-sm" id="loadDemoImageBtn" style="width: 100%;">Muat Contoh Gambar Demo</button>
+          </div>
+
+          <div class="field">
+            <label class="field-label">Skala Perbesaran</label>
+            <div class="preset-row" id="scaleRow">
+              <button class="chip-btn active" data-scale="2">2× HD</button>
+              <button class="chip-btn" data-scale="3">3× Tajam</button>
+              <button class="chip-btn" data-scale="4">4× Ultra</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="upscaleModeSelect">Preset Peningkatan</label>
+            <select id="upscaleModeSelect">
+              <option value="photo" selected>Natural Photo (Halus &amp; Bersih)</option>
+              <option value="illustration">Ilustrasi &amp; Vektor (Tepi Tegas)</option>
+              <option value="text">Tajamkan Teks &amp; Logo</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="denoiseSlider">
+              <span>Haluskan Noise / Blok JPEG</span>
+              <span id="denoiseVal">25%</span>
+            </label>
+            <input type="range" id="denoiseSlider" min="0" max="100" value="25" />
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="sharpSlider">
+              <span>Sharpness (Multi-Scale Unsharp)</span>
+              <span id="sharpVal">45%</span>
+            </label>
+            <input type="range" id="sharpSlider" min="0" max="100" value="45" />
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="contrastSlider">
+              <span>Kontras &amp; Clarity</span>
+              <span id="contrastVal">+8%</span>
+            </label>
+            <input type="range" id="contrastSlider" min="-20" max="40" value="8" />
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="satSlider">
+              <span>Saturasi Warna</span>
+              <span id="satVal">+5%</span>
+            </label>
+            <input type="range" id="satSlider" min="-30" max="40" value="5" />
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label class="field-label" for="imgFormatSelect">Format File</label>
+              <select id="imgFormatSelect">
+                <option value="image/png" selected>PNG (Lossless)</option>
+                <option value="image/jpeg">JPG (Kecil)</option>
+                <option value="image/webp">WebP (Modern)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="imgQualitySlider">
+                <span>Kualitas</span>
+                <span id="imgQualityVal">92%</span>
+              </label>
+              <input type="range" id="imgQualitySlider" min="60" max="100" value="92" />
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top: 8px;">
+            <button class="btn btn-primary" id="runUpscaleBtn" style="flex: 1;">Proses Upscale</button>
+            <button class="btn btn-secondary" id="downloadUpscaleBtn" disabled>Download</button>
+          </div>
+
+          <div id="imgProgressWrap" class="progress-wrap">
+            <div class="progress-meta">
+              <span id="imgProgressLabel">Memproses gambar...</span>
+              <span id="imgProgressPct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="imgProgressFill" class="progress-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: COMPARE VIEW -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Perbandingan Sebelum &amp; Sesudah</h2>
+            <span class="badge secondary" id="upscaleBadge">Geser slider di gambar</span>
+          </div>
+
+          <div class="compare-container" id="compareContainer">
+            <span class="compare-label left">Asli (Before)</span>
+            <span class="compare-label right">Upscaled (After)</span>
+            <div class="compare-canvas-wrap">
+              <canvas id="compareBeforeCanvas" width="800" height="500"></canvas>
+            </div>
+            <div class="compare-canvas-wrap" id="compareAfterWrap">
+              <canvas id="compareAfterCanvas" width="800" height="500"></canvas>
+            </div>
+            <div class="compare-handle" id="compareHandle">
+              <div class="compare-knob">↔</div>
+            </div>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat-box">
+              <div class="lbl">Resolusi Asli</div>
+              <div class="val" id="origStat">—</div>
+            </div>
+            <div class="stat-box">
+              <div class="lbl">Resolusi Output</div>
+              <div class="val" id="outStat" style="color: #6ee7b7;">—</div>
+            </div>
+            <div class="stat-box">
+              <div class="lbl">Ukuran Estimasi</div>
+              <div class="val" id="sizeStat">—</div>
+            </div>
+          </div>
+
+          <div class="info-note amber">
+            <strong>Penting (Algoritma Browser vs AI Asli):</strong> Mode browser memakai <em>Multi-Step Resampling + Edge-Aware Denoise + Multi-Scale Unsharp Mask</em> — sangat bagus untuk <strong>meningkatkan ukuran grafis, logo, dan ilustrasi bersih</strong>. Untuk <strong>rekonstruksi wajah/detail foto buram</strong> (seperti Remini/Topaz), browser tidak menjalankan model AI berat; gunakan aplikasi gratis lokal seperti <strong>Upscayl / Real-ESRGAN (ncnn-vulkan)</strong>.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 3: PANDUAN BLOGSPOT ===================== -->
+    <section id="tab-guide" class="tab-panel">
+      <div class="guide-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Cara Pasang di Blogspot (Blogger)</h2>
+            <span class="badge">100% Bisa Online</span>
+          </div>
+          <p class="card-sub">Karena seluruh logika tools ini berjalan di sisi browser (HTML + CSS + JS murni, tanpa server/database), file <code>MotionUpscale_Studio.html</code> bisa dipasang langsung di Blogspot dan dipakai siapa saja secara online.</p>
+          <ol class="step-list">
+            <li><strong>Cara Paling Stabil (Direkomendasikan):</strong> Upload file <code>MotionUpscale_Studio.html</code> ke <strong>GitHub Pages</strong> atau <strong>Netlify Drop</strong> (gratis, HTTPS otomatis).</li>
+            <li>Di dashboard <strong>Blogger → Halaman → Halaman Baru</strong>, ubah mode editor ke <strong>Tampilan HTML</strong>.</li>
+            <li>Tempel kode <code>&lt;iframe&gt;</code> di bawah lalu ganti URL dengan link GitHub Pages / Netlify kamu.</li>
+            <li><strong>Cara Langsung (Tanpa Hosting Lain):</strong> Kamu juga bisa langsung paste isi kode file HTML ke Halaman Blogger (Tampilan HTML), namun sebagian tema Blogger bisa menggeser CSS global — jadi metode <code>iframe</code> tetap paling rapi.</li>
+          </ol>
+          <div class="code-box" id="bloggerSnippet">&lt;iframe
+  src="https://URL-GITHUB-PAGES-ATAU-NETLIFY-KAMU/MotionUpscale_Studio.html"
+  style="width:100%; height:920px; border:0; border-radius:12px; background:#090b10;"
+  allow="clipboard-write"
+  loading="lazy"&gt;
+&lt;/iframe&gt;</div>
+          <button class="btn btn-primary btn-sm" id="copyBloggerBtn">Salin Kode Embed Blogger</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Perbandingan: Online vs Lokal PC</h2>
+            <span class="badge warn">Wajib Tahu untuk Stok</span>
+          </div>
+          <table class="cmp-table">
+            <thead>
+              <tr>
+                <th>Fitur</th>
+                <th>Versi Blogspot / Browser</th>
+                <th>Versi Lokal (Node + FFmpeg)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Akses Online</strong></td>
+                <td>Bisa diakses di HP/PC lewat link blog</td>
+                <td>Hanya di laptop sendiri (localhost)</td>
+              </tr>
+              <tr>
+                <td><strong>Video 2K / 4K 60fps</strong></td>
+                <td>Bisa via <code>MediaRecorder</code> (WebM / MP4 browser)</td>
+                <td>Presisi frame-by-frame tanpa drop</td>
+              </tr>
+              <tr>
+                <td><strong>ProRes 4444 .MOV (Alpha)</strong></td>
+                <td>Tidak didukung encoder browser</td>
+                <td>Didukung penuh (ideal Adobe Stock)</td>
+              </tr>
+              <tr>
+                <td><strong>Image Upscaler</strong></td>
+                <td>Multi-step resampling + Unsharp Mask (cepat &amp; privat)</td>
+                <td>Bisa pakai AI <strong>Real-ESRGAN</strong> berat</td>
+              </tr>
+              <tr>
+                <td><strong>Biaya Hosting</strong></td>
+                <td>Rp 0 (Blogger / GitHub Pages)</td>
+                <td>Rp 0 (jalan offline di PC)</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="info-note amber">
+            <strong>Rekomendasi Alur Terbaik:</strong> Pakai versi <strong>Blogspot ini</strong> untuk preview cepat, membuat aset sosial media, atau upscale gambar ringan secara online. Untuk file final <strong>ProRes 4444 Alpha (.MOV)</strong> ke Adobe Stock &amp; Shutterstock, tetap render menggunakan script lokal FFmpeg.
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- Utility ----------
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove('show'), 2400);
+      }
+
+      function copyText(str, okMsg) {
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(str).then(() => showToast(okMsg)).catch(() => fallbackCopy(str, okMsg));
+        } else {
+          fallbackCopy(str, okMsg);
+        }
+      }
+
+      function fallbackCopy(str, okMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(okMsg);
+        } catch (e) {
+          showToast('Gagal menyalin otomatis, silakan salin manual.');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes || bytes <= 0) return '—';
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / 1048576).toFixed(2) + ' MB';
+      }
+
+      // ---------- Tab Navigation ----------
+      const navTabs = document.querySelectorAll('.nav-tab');
+      const tabPanels = document.querySelectorAll('.tab-panel');
+      navTabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-tab');
+          navTabs.forEach((b) => {
+            b.classList.toggle('active', b === btn);
+            b.setAttribute('aria-selected', String(b === btn));
+          });
+          tabPanels.forEach((p) => p.classList.toggle('active', p.id === 'tab-' + target));
+        });
+      });
+
+      document.getElementById('copyBloggerBtn').addEventListener('click', () => {
+        copyText(document.getElementById('bloggerSnippet').textContent, 'Kode embed Blogger disalin!');
+      });
+
+      // ============================================================
+      // TAB 1: VIDEO STUDIO (CODE -> VIDEO)
+      // ============================================================
+      const VIDEO_PRESETS = {
+        goldTitle: {
+          text: 'CREATIVE MOTION',
+          code: `// Animasi Teks Gold Kinetic (cocok untuk Stock Opener)
+// Parameter: ctx, w, h, t (detik), dur (total), text
+function draw(ctx, w, h, t, dur, text, bgMode) {
+  const p = t / dur;
+  const easeOut = (x) => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3);
+
+  // Background
+  if (bgMode === 'solid') {
+    const grad = ctx.createRadialGradient(w * 0.5, h * 0.45, h * 0.05, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+    grad.addColorStop(0, '#1d2233');
+    grad.addColorStop(0.55, '#0d1018');
+    grad.addColorStop(1, '#05060a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  // Soft gold light sweep behind text
+  const sweepX = w * (-0.2 + p * 1.4);
+  const glow = ctx.createRadialGradient(sweepX, h * 0.5, 0, sweepX, h * 0.5, w * 0.28);
+  glow.addColorStop(0, 'rgba(245, 198, 92, 0.22)');
+  glow.addColorStop(1, 'rgba(245, 198, 92, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+
+  // Decorative animated gold line
+  const lineProg = easeOut(t / 1.1);
+  const lineW = Math.min(w * 0.48, 620 * (w / 1920)) * lineProg;
+  ctx.save();
+  ctx.strokeStyle = '#f5c65c';
+  ctx.lineWidth = Math.max(2, h * 0.004);
+  ctx.shadowColor = 'rgba(245, 198, 92, 0.6)';
+  ctx.shadowBlur = 14 * (w / 1920);
+  ctx.beginPath();
+  ctx.moveTo(w / 2 - lineW / 2, h * 0.58);
+  ctx.lineTo(w / 2 + lineW / 2, h * 0.58);
+  ctx.stroke();
+  ctx.restore();
+
+  // Main kinetic text
+  const inAlpha = easeOut(t / 0.85);
+  const outAlpha = t > dur - 0.7 ? Math.max(0, (dur - t) / 0.7) : 1;
+  const alpha = inAlpha * outAlpha;
+  const yOffset = (1 - easeOut(t / 0.95)) * (h * 0.06);
+  const scale = 0.96 + 0.06 * p;
+
+  ctx.save();
+  ctx.translate(w / 2, h * 0.48 + yOffset);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = alpha;
+
+  const fontSize = Math.round(w * 0.062);
+  ctx.font = '800 ' + fontSize + 'px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const tGrad = ctx.createLinearGradient(-w * 0.25, -fontSize, w * 0.25, fontSize);
+  tGrad.addColorStop(0, '#fff2c2');
+  tGrad.addColorStop(0.38, '#f0ba47');
+  tGrad.addColorStop(0.7, '#ffe89c');
+  tGrad.addColorStop(1, '#c48921');
+  ctx.fillStyle = tGrad;
+  ctx.shadowColor = 'rgba(245, 189, 66, 0.35)';
+  ctx.shadowBlur = 24 * (w / 1920);
+  ctx.fillText(text || 'CREATIVE MOTION', 0, 0);
+
+  // Subtitle
+  const subSize = Math.round(w * 0.017);
+  ctx.shadowBlur = 0;
+  ctx.font = '600 ' + subSize + 'px Inter, system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.78)';
+  ctx.fillText('4K • 60 FPS • STOCK MOTION GRAPHIC', 0, h * 0.145);
+  ctx.restore();
+}`
+        },
+        neonWave: {
+          text: 'FUTURE WAVE',
+          code: `// Seamless Looping Neon Ribbon Wave (4K Stock Background)
+function draw(ctx, w, h, t, dur, text, bgMode) {
+  const phase = (t / dur) * Math.PI * 2;
+
+  if (bgMode === 'solid') {
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#070914');
+    bg.addColorStop(1, '#10152b');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  const lines = 7;
+  for (let i = 0; i < lines; i++) {
+    ctx.beginPath();
+    const ratio = i / (lines - 1);
+    const amp = h * (0.08 + ratio * 0.06);
+    const freq = 2.0 + i * 0.25;
+    const baseY = h * (0.36 + ratio * 0.28);
+
+    for (let x = 0; x <= w; x += Math.max(8, w / 160)) {
+      const nx = x / w;
+      const y = baseY
+        + Math.sin(nx * Math.PI * freq + phase + i * 0.65) * amp
+        + Math.cos(nx * Math.PI * 3.0 - phase * 2 + i) * (amp * 0.35);
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+
+    const hue = 155 + ratio * 115;
+    ctx.strokeStyle = 'hsla(' + hue + ', 92%, 62%, ' + (0.28 + ratio * 0.42) + ')';
+    ctx.lineWidth = Math.max(2, h * 0.0042);
+    ctx.shadowColor = 'hsla(' + hue + ', 95%, 60%, 0.65)';
+    ctx.shadowBlur = 18 * (w / 1920);
+    ctx.stroke();
+  }
+
+  ctx.shadowBlur = 0;
+  if (text) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 ' + Math.round(w * 0.045) + 'px Inter, system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillText(text, w / 2, h / 2);
+    ctx.restore();
+  }
+}`
+        },
+        lowerThird: {
+          text: 'MUHAMMAD YASSIR',
+          code: `// Minimal Clean Lower Third (Overlay Ready)
+function draw(ctx, w, h, t, dur, text, bgMode) {
+  const ease = (x) => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3);
+  if (bgMode === 'solid') {
+    ctx.fillStyle = '#0c1018';
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  const enter = ease(t / 0.75);
+  const exit = t > dur - 0.75 ? ease((dur - t) / 0.75) : 1;
+  const k = enter * exit;
+
+  const padX = w * 0.07;
+  const baseY = h * 0.76;
+  const barH = h * 0.13;
+  const cardW = w * 0.42 * k;
+
+  ctx.save();
+  // Accent left pill
+  ctx.fillStyle = '#10b981';
+  ctx.fillRect(padX, baseY, Math.max(6, w * 0.0055), barH * k);
+
+  // Dark glass panel
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+  ctx.beginPath();
+  ctx.roundRect(padX + w * 0.008, baseY, cardW, barH, Math.max(8, w * 0.008));
+  ctx.fill();
+
+  // Clip text inside panel
+  ctx.clip();
+  ctx.globalAlpha = k;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '800 ' + Math.round(w * 0.025) + 'px Inter, system-ui, sans-serif';
+  ctx.fillText(text || 'LOWER THIRD', padX + w * 0.03, baseY + barH * 0.4);
+
+  ctx.fillStyle = '#34d399';
+  ctx.font = '600 ' + Math.round(w * 0.013) + 'px Inter, system-ui, sans-serif';
+  ctx.fillText('Motion Designer & Creator', padX + w * 0.03, baseY + barH * 0.73);
+  ctx.restore();
+}`
+        },
+        bokehLoop: {
+          text: '',
+          code: `// Seamless Gold Bokeh Particles Loop (Background Stok)
+function draw(ctx, w, h, t, dur, text, bgMode) {
+  const phase = (t / dur) * Math.PI * 2;
+  if (bgMode === 'solid') {
+    const bg = ctx.createRadialGradient(w * 0.5, h * 0.35, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.7);
+    bg.addColorStop(0, '#2a1d0c');
+    bg.addColorStop(0.55, '#110d08');
+    bg.addColorStop(1, '#050403');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  const count = 36;
+  for (let i = 0; i < count; i++) {
+    const seed = i * 137.508;
+    const bx = ((seed * 13.7) % 100) / 100;
+    const by = ((seed * 29.3) % 100) / 100;
+    const x = (bx + Math.sin(phase + i) * 0.045) * w;
+    const y = (by + Math.cos(phase + i * 1.3) * 0.06) * h;
+    const r = (0.014 + ((i * 7) % 12) * 0.0045) * h * (0.85 + 0.25 * Math.sin(phase * 2 + i));
+    const alpha = 0.08 + ((i * 5) % 10) * 0.028;
+
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(255, 224, 140, ' + (alpha * 1.4) + ')');
+    g.addColorStop(0.6, 'rgba(245, 179, 66, ' + (alpha * 0.65) + ')');
+    g.addColorStop(1, 'rgba(245, 179, 66, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (text) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 ' + Math.round(w * 0.055) + 'px Inter, system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(255, 240, 196, 0.9)';
+    ctx.fillText(text, w / 2, h / 2);
+    ctx.restore();
+  }
+}`
+        },
+        svgFrame: {
+          text: '',
+          code: `<svg viewBox="0 0 1920 1080" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="goldFrame" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff2c2" />
+      <stop offset="50%" stop-color="#eab308" />
+      <stop offset="100%" stop-color="#a16207" />
+    </linearGradient>
+    <g id="cornerMark">
+      <path d="M0 90 L0 0 L90 0" fill="none" stroke="url(#goldFrame)" stroke-width="5" />
+      <circle cx="0" cy="0" r="9" fill="#fde047" />
+    </g>
+  </defs>
+  <rect width="1920" height="1080" fill="#090c14" />
+  <rect x="48" y="48" width="1824" height="984" fill="none" stroke="url(#goldFrame)" stroke-width="3" opacity="0.65" />
+  <use href="#cornerMark" transform="translate(48, 48)" />
+  <use href="#cornerMark" transform="translate(1872, 48) scale(-1, 1)" />
+  <use href="#cornerMark" transform="translate(48, 1032) scale(1, -1)" />
+  <use href="#cornerMark" transform="translate(1872, 1032) scale(-1, -1)" />
+  <text x="960" y="545" text-anchor="middle" fill="url(#goldFrame)" font-family="Inter, sans-serif" font-size="84" font-weight="800" letter-spacing="6">ROYAL FRAME</text>
+  <text x="960" y="610" text-anchor="middle" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="28" letter-spacing="4">SVG / HTML AUTO-DETECT MODE</text>
+</svg>`
+        }
+      };
+
+      const codeEditor = document.getElementById('codeEditor');
+      const codeError = document.getElementById('codeError');
+      const customTextInput = document.getElementById('customTextInput');
+      const previewCanvas = document.getElementById('videoPreviewCanvas');
+      const previewCtx = previewCanvas.getContext('2d');
+      const htmlPreviewFrame = document.getElementById('htmlPreviewFrame');
+      const editorModeBadge = document.getElementById('editorModeBadge');
+      const stageWrap = document.getElementById('stageWrap');
+      const playPauseBtn = document.getElementById('playPauseBtn');
+      const restartBtn = document.getElementById('restartBtn');
+      const timeScrubber = document.getElementById('timeScrubber');
+      const timeReadout = document.getElementById('timeReadout');
+      const videoResSelect = document.getElementById('videoResSelect');
+      const videoFpsSelect = document.getElementById('videoFpsSelect');
+      const videoDurInput = document.getElementById('videoDurInput');
+      const videoBgSelect = document.getElementById('videoBgSelect');
+      const videoFormatSelect = document.getElementById('videoFormatSelect');
+      const videoSpecBadge = document.getElementById('videoSpecBadge');
+      const exportVideoBtn = document.getElementById('exportVideoBtn');
+      const exportFrameBtn = document.getElementById('exportFrameBtn');
+      const videoProgressWrap = document.getElementById('videoProgressWrap');
+      const videoProgressLabel = document.getElementById('videoProgressLabel');
+      const videoProgressPct = document.getElementById('videoProgressPct');
+      const videoProgressFill = document.getElementById('videoProgressFill');
+
+      let activePreset = 'goldTitle';
+      let editorMode = 'js'; // 'js' | 'html'
+      let compiledDrawFn = null;
+
+      function detectIsMarkup(code) {
+        const trimmed = (code || '').trim();
+        if (!trimmed) return false;
+        if (/^(<!doctype|<html|<head|<body|<style|<svg|<div|<g\b|<defs|<use\b|<rect|<path|<circle|<polygon|<section|<main|<!--)/i.test(trimmed)) {
+          return true;
+        }
+        if (/<svg[\s>]/i.test(trimmed) || /<style[\s>]/i.test(trimmed) || /<!doctype\s+html/i.test(trimmed)) {
+          return true;
+        }
+        return false;
+      }
+
+      function buildHtmlPreviewDoc(rawCode, w, h, bgMode) {
+        const trimmed = rawCode.trim();
+        const bgCss = bgMode === 'green' ? '#00b140' : bgMode === 'transparent' ? 'transparent' : 'transparent';
+
+        if (/<!doctype\s+html|<html[\s>]/i.test(trimmed)) {
+          if (bgMode === 'green') {
+            return trimmed.replace('</body>', '<style>html,body{background:#00b140!important;}</style></body>');
+          }
+          return trimmed;
+        }
+
+        // If pure <svg>...</svg>
+        if (/^<svg[\s>]/i.test(trimmed)) {
+          return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+            html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:${bgCss};display:grid;place-items:center;}
+            svg{width:100%;height:100%;max-width:100%;max-height:100%;display:block;}
+          </style></head><body>${trimmed}</body></html>`;
+        }
+
+        // If partial SVG fragment (<g>, <use>, <polygon>, <path>, etc.)
+        if (/^<(g|defs|use|path|rect|circle|polygon|polyline|line|ellipse|text|!--)/i.test(trimmed) && !/<div|<section|<p\b/i.test(trimmed)) {
+          return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+            html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:${bgCss};display:grid;place-items:center;}
+            svg{width:100%;height:100%;display:block;}
+          </style></head><body><svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">${trimmed}</svg></body></html>`;
+        }
+
+        // Generic HTML/CSS/SVG snippet
+        return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+          html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:${bgCss};color:#fff;font-family:Inter,system-ui,sans-serif;}
+        </style></head><body>${trimmed}</body></html>`;
+      }
+
+      function extractStandaloneSvg(rawCode, w, h, bgMode) {
+        const trimmed = rawCode.trim();
+        const svgMatch = trimmed.match(/<svg[\s\S]*?<\/svg>/i);
+        let svgStr = svgMatch ? svgMatch[0] : '';
+        if (!svgStr && /^<(g|defs|use|path|rect|circle|polygon|polyline|line|ellipse|text|!--)/i.test(trimmed)) {
+          svgStr = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">${trimmed}</svg>`;
+        }
+        if (!svgStr) return null;
+        if (!/xmlns=/i.test(svgStr)) {
+          svgStr = svgStr.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+        }
+        if (bgMode === 'green') {
+          svgStr = svgStr.replace(/(<svg[^>]*>)/i, `$1<rect width="100%" height="100%" fill="#00b140"/>`);
+        }
+        return svgStr;
+      }
+
+      function drawSvgToCanvas(svgStr, canvas) {
+        return new Promise((resolve, reject) => {
+          const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(url);
+            resolve(true);
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            reject(new Error('SVG gagal di-rasterize ke canvas. Pastikan tag SVG lengkap (termasuk <defs> jika memakai url(#...) atau <use>).'));
+          };
+          img.src = url;
+        });
+      }
+      let isPlaying = true;
+      let isRendering = false;
+      let simTime = 1.8;
+      let lastFrameTs = performance.now();
+      let rafId = null;
+
+      function getVideoConfig() {
+        const [w, h] = videoResSelect.value.split('x').map(Number);
+        const fps = Number(videoFpsSelect.value) || 60;
+        const dur = Math.max(1, Math.min(30, Number(videoDurInput.value) || 5));
+        const bgMode = videoBgSelect.value;
+        return { w, h, fps, dur, bgMode };
+      }
+
+      function updateVideoBadgeAndPreviewSize() {
+        const { w, h, fps, dur, bgMode } = getVideoConfig();
+        videoSpecBadge.textContent = `${w}×${h} • ${fps} fps • ${dur}s`;
+        timeScrubber.max = String(dur);
+        // Keep preview canvas crisp but lightweight (max 1280 longest edge)
+        const scale = Math.min(1, 1280 / Math.max(w, h));
+        previewCanvas.width = Math.round(w * scale);
+        previewCanvas.height = Math.round(h * scale);
+        htmlPreviewFrame.style.aspectRatio = w + ' / ' + h;
+        stageWrap.classList.toggle('checkerboard', bgMode === 'transparent');
+        if (editorMode === 'html') {
+          htmlPreviewFrame.srcdoc = buildHtmlPreviewDoc(codeEditor.value, w, h, bgMode);
+        }
+      }
+
+      function compileUserCode() {
+        codeError.classList.remove('visible');
+        codeError.textContent = '';
+        const raw = codeEditor.value;
+        const { w, h, bgMode } = getVideoConfig();
+
+        if (detectIsMarkup(raw)) {
+          editorMode = 'html';
+          compiledDrawFn = null;
+          editorModeBadge.textContent = 'Auto: HTML / SVG Mode';
+          editorModeBadge.className = 'badge secondary';
+          previewCanvas.style.display = 'none';
+          htmlPreviewFrame.style.display = 'block';
+          htmlPreviewFrame.srcdoc = buildHtmlPreviewDoc(raw, w, h, bgMode);
+
+          if (/^<(g|use|polygon|path|rect|circle)/i.test(raw.trim()) && !/<svg[\s>]/i.test(raw)) {
+            codeError.textContent = 'Info: Kamu menempelkan potongan SVG (tanpa tag pembungkus <svg> & <defs>). Pastikan seluruh file HTML/SVG ikut di-copy agar gradasi url(#...) dan <use href="#..."> tampil utuh.';
+            codeError.classList.add('visible');
+          }
+          return true;
+        }
+
+        editorMode = 'js';
+        editorModeBadge.textContent = 'Auto: Canvas 2D JS';
+        editorModeBadge.className = 'badge';
+        htmlPreviewFrame.style.display = 'none';
+        previewCanvas.style.display = 'block';
+
+        try {
+          const factory = new Function(raw + '\n; return (typeof draw === "function") ? draw : null;');
+          const fn = factory();
+          if (!fn) {
+            throw new Error('Fungsi draw(ctx, w, h, t, dur, text, bgMode) tidak ditemukan. Untuk kode HTML/SVG, pastikan dimulai dengan <!DOCTYPE html>, <html>, atau <svg>.');
+          }
+          compiledDrawFn = fn;
+          return true;
+        } catch (err) {
+          codeError.textContent = 'Error Kode: ' + err.message;
+          codeError.classList.add('visible');
+          return false;
+        }
+      }
+
+      function renderToCanvas(ctx, w, h, t, dur, bgMode, forceOpaqueBg) {
+        ctx.clearRect(0, 0, w, h);
+        if (bgMode === 'green') {
+          ctx.fillStyle = '#00b140';
+          ctx.fillRect(0, 0, w, h);
+        } else if (forceOpaqueBg) {
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(0, 0, w, h);
+        }
+        if (!compiledDrawFn) return;
+        try {
+          compiledDrawFn(ctx, w, h, t, dur, customTextInput.value, bgMode);
+        } catch (err) {
+          codeError.textContent = 'Runtime Error: ' + err.message;
+          codeError.classList.add('visible');
+          isPlaying = false;
+          playPauseBtn.textContent = 'Play';
+        }
+      }
+
+      function loadPreset(name) {
+        activePreset = name;
+        const p = VIDEO_PRESETS[name];
+        if (!p) return;
+        codeEditor.value = p.code;
+        customTextInput.value = p.text;
+        document.querySelectorAll('#videoPresetRow .chip-btn').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-preset') === name);
+        });
+        compileUserCode();
+        simTime = 1.8;
+      }
+
+      function tick(now) {
+        const dt = Math.min(0.1, (now - lastFrameTs) / 1000);
+        lastFrameTs = now;
+        const { dur, bgMode } = getVideoConfig();
+        if (isPlaying && !isRendering) {
+          simTime = (simTime + dt) % dur;
+          timeScrubber.value = simTime.toFixed(2);
+        }
+        timeReadout.textContent = `${simTime.toFixed(2)} / ${dur.toFixed(2)}s`;
+        if (editorMode === 'js') {
+          renderToCanvas(previewCtx, previewCanvas.width, previewCanvas.height, simTime, dur, bgMode);
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+
+      // Bind video events
+      document.querySelectorAll('#videoPresetRow .chip-btn').forEach((btn) => {
+        btn.addEventListener('click', () => loadPreset(btn.getAttribute('data-preset')));
+      });
+      let compileDebounce = null;
+      codeEditor.addEventListener('input', () => {
+        clearTimeout(compileDebounce);
+        compileDebounce = setTimeout(compileUserCode, 280);
+      });
+      document.getElementById('runCodeBtn').addEventListener('click', () => {
+        if (compileUserCode()) {
+          simTime = 0;
+          isPlaying = true;
+          playPauseBtn.textContent = 'Pause';
+          showToast('Kode berhasil dijalankan!');
+        }
+      });
+      document.getElementById('resetCodeBtn').addEventListener('click', () => loadPreset(activePreset));
+      document.getElementById('copyCodeBtn').addEventListener('click', () => copyText(codeEditor.value, 'Kode animasi disalin!'));
+
+      playPauseBtn.addEventListener('click', () => {
+        isPlaying = !isPlaying;
+        playPauseBtn.textContent = isPlaying ? 'Pause' : 'Play';
+      });
+      restartBtn.addEventListener('click', () => {
+        simTime = 0;
+        timeScrubber.value = '0';
+      });
+      timeScrubber.addEventListener('input', () => {
+        isPlaying = false;
+        playPauseBtn.textContent = 'Play';
+        simTime = Number(timeScrubber.value) || 0;
+      });
+
+      [videoResSelect, videoFpsSelect, videoDurInput, videoBgSelect].forEach((el) => {
+        el.addEventListener('change', updateVideoBadgeAndPreviewSize);
+      });
+
+      // Download current frame as full-res PNG
+      exportFrameBtn.addEventListener('click', async () => {
+        if (!compileUserCode()) return;
+        const { w, h, dur, bgMode } = getVideoConfig();
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+
+        if (editorMode === 'html') {
+          const svgStr = extractStandaloneSvg(codeEditor.value, w, h, bgMode);
+          if (!svgStr) {
+            showToast('Ekspor PNG browser mendukung Canvas JS atau tag <svg>. Untuk HTML+CSS penuh, gunakan renderer lokal Playwright.');
+            return;
+          }
+          try {
+            await drawSvgToCanvas(svgStr, off);
+          } catch (err) {
+            codeError.textContent = err.message;
+            codeError.classList.add('visible');
+            showToast('Gagal mengekspor SVG ke PNG.');
+            return;
+          }
+        } else {
+          renderToCanvas(off.getContext('2d'), w, h, simTime, dur, bgMode);
+        }
+
+        off.toBlob((blob) => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `StockForge_${w}x${h}_frame.png`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast(`Frame ${w}×${h} PNG diunduh!`);
+        }, 'image/png');
+      });
+
+      // Pick best supported MediaRecorder MIME type
+      function pickRecorderMime(pref) {
+        const mp4List = [
+          'video/mp4;codecs=avc1.42E01E',
+          'video/mp4;codecs=h264',
+          'video/mp4'
+        ];
+        const webmList = [
+          'video/webm;codecs=vp9',
+          'video/webm;codecs=vp8',
+          'video/webm'
+        ];
+        let candidates = [];
+        if (pref === 'mp4') candidates = [...mp4List, ...webmList];
+        else if (pref === 'webm') candidates = [...webmList, ...mp4List];
+        else candidates = [...mp4List, ...webmList];
+
+        if (typeof MediaRecorder === 'undefined') return null;
+        for (const m of candidates) {
+          if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m;
+        }
+        return '';
+      }
+
+      // Render & Export Video using high-res offscreen canvas + MediaRecorder
+      exportVideoBtn.addEventListener('click', async () => {
+        if (isRendering) return;
+        if (!compileUserCode()) {
+          showToast('Perbaiki error kode sebelum render.');
+          return;
+        }
+        if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) {
+          showToast('Browser ini belum mendukung perekaman video otomatis.');
+          return;
+        }
+
+        const { w, h, fps, dur, bgMode } = getVideoConfig();
+        let svgForVideo = null;
+        if (editorMode === 'html') {
+          svgForVideo = extractStandaloneSvg(codeEditor.value, w, h, bgMode);
+          if (!svgForVideo) {
+            showToast('Rekam video di browser hanya mendukung Canvas JS atau <svg>. Untuk HTML/CSS @keyframes penuh, gunakan HTML2Video lokal (Playwright + FFmpeg).');
+            return;
+          }
+        }
+        const mimeType = pickRecorderMime(videoFormatSelect.value);
+        const ext = (mimeType && mimeType.includes('mp4')) ? 'mp4' : 'webm';
+        const forceOpaqueBg = (bgMode === 'transparent' && ext === 'mp4');
+        if (forceOpaqueBg) {
+          showToast('Mode transparan diratakan ke hitam solid agar glow/shadow MP4 tetap halus persis preview.');
+        }
+        const totalFrames = Math.round(dur * fps);
+
+        isRendering = true;
+        exportVideoBtn.disabled = true;
+        videoProgressWrap.classList.add('visible');
+        videoProgressFill.style.width = '0%';
+        videoProgressPct.textContent = '0%';
+        videoProgressLabel.textContent = `Merender ${w}×${h} @ ${fps}fps (${ext.toUpperCase()})...`;
+
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const offCtx = off.getContext('2d');
+
+        // Render initial frame before starting stream
+        if (svgForVideo) {
+          try {
+            await drawSvgToCanvas(svgForVideo, off);
+          } catch (err) {
+            codeError.textContent = err.message;
+            codeError.classList.add('visible');
+            isRendering = false;
+            exportVideoBtn.disabled = false;
+            videoProgressWrap.classList.remove('visible');
+            return;
+          }
+        } else {
+          renderToCanvas(offCtx, w, h, 0, dur, bgMode, forceOpaqueBg);
+        }
+
+        // If exporting SVG, cache rasterized copy so every frame redraws at full speed
+        let cachedSvgCanvas = null;
+        if (svgForVideo) {
+          cachedSvgCanvas = document.createElement('canvas');
+          cachedSvgCanvas.width = w;
+          cachedSvgCanvas.height = h;
+          cachedSvgCanvas.getContext('2d').drawImage(off, 0, 0);
+        }
+
+        const stream = off.captureStream(fps);
+        const videoTrack = stream.getVideoTracks && stream.getVideoTracks()[0];
+        const bitrate = w >= 3840 ? 28_000_000 : w >= 2560 ? 18_000_000 : 12_000_000;
+        let recorder;
+        try {
+          const opts = { videoBitsPerSecond: bitrate };
+          if (mimeType) opts.mimeType = mimeType;
+          recorder = new MediaRecorder(stream, opts);
+        } catch (e) {
+          recorder = new MediaRecorder(stream);
+        }
+
+        const chunks = [];
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+        };
+
+        const donePromise = new Promise((resolve) => {
+          recorder.onstop = () => resolve();
+        });
+
+        recorder.start(100);
+        const startPerf = performance.now();
+        const targetMs = dur * 1000;
+        let frameTick = 0;
+
+        await new Promise((resolveLoop) => {
+          function step() {
+            const elapsed = performance.now() - startPerf;
+            const clampedT = Math.min(dur, elapsed / 1000);
+            frameTick++;
+
+            if (cachedSvgCanvas) {
+              // Redraw cached SVG & touch 1 corner pixel subtly so Chromium never drops static frames
+              offCtx.clearRect(0, 0, w, h);
+              if (bgMode === 'green') {
+                offCtx.fillStyle = '#00b140';
+                offCtx.fillRect(0, 0, w, h);
+              } else if (forceOpaqueBg) {
+                offCtx.fillStyle = '#000000';
+                offCtx.fillRect(0, 0, w, h);
+              }
+              offCtx.drawImage(cachedSvgCanvas, 0, 0);
+              offCtx.fillStyle = (frameTick % 2 === 0) ? 'rgba(0,0,0,0.004)' : 'rgba(1,1,1,0.004)';
+              offCtx.fillRect(0, 0, 1, 1);
+            } else {
+              renderToCanvas(offCtx, w, h, clampedT, dur, bgMode, forceOpaqueBg);
+            }
+
+            if (videoTrack && typeof videoTrack.requestFrame === 'function') {
+              try { videoTrack.requestFrame(); } catch (_) {}
+            }
+
+            const pct = Math.min(100, Math.round((elapsed / targetMs) * 100));
+            videoProgressFill.style.width = pct + '%';
+            videoProgressPct.textContent = pct + '%';
+            const estFrame = Math.min(totalFrames, Math.round((clampedT / dur) * totalFrames));
+            videoProgressLabel.textContent = `Frame ~${estFrame}/${totalFrames} • ${w}×${h} ${ext.toUpperCase()}`;
+
+            if (elapsed >= targetMs) {
+              resolveLoop();
+            } else {
+              requestAnimationFrame(step);
+            }
+          }
+          requestAnimationFrame(step);
+        });
+
+        recorder.stop();
+        await donePromise;
+        stream.getTracks().forEach((tr) => tr.stop());
+
+        const finalBlob = new Blob(chunks, { type: mimeType || 'video/webm' });
+        const url = URL.createObjectURL(finalBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `StockForge_${w}x${h}_${fps}fps_${dur}s.${ext}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+        videoProgressLabel.textContent = `Selesai! (${formatBytes(finalBlob.size)})`;
+        videoProgressFill.style.width = '100%';
+        videoProgressPct.textContent = '100%';
+        isRendering = false;
+        exportVideoBtn.disabled = false;
+        showToast(`Video ${ext.toUpperCase()} (${w}×${h}) berhasil diunduh!`);
+      });
+
+      // Initialize Video Studio
+      updateVideoBadgeAndPreviewSize();
+      loadPreset('goldTitle');
+      rafId = requestAnimationFrame(tick);
+
+      // ============================================================
+      // TAB 2: IMAGE UPSCALER (CLIENT-SIDE MULTI-STEP + UNSHARP MASK)
+      // ============================================================
+      const dropzone = document.getElementById('imageDropzone');
+      const fileInput = document.getElementById('imageFileInput');
+      const loadDemoImageBtn = document.getElementById('loadDemoImageBtn');
+      const scaleRow = document.getElementById('scaleRow');
+      const upscaleModeSelect = document.getElementById('upscaleModeSelect');
+      const denoiseSlider = document.getElementById('denoiseSlider');
+      const sharpSlider = document.getElementById('sharpSlider');
+      const contrastSlider = document.getElementById('contrastSlider');
+      const satSlider = document.getElementById('satSlider');
+      const imgFormatSelect = document.getElementById('imgFormatSelect');
+      const imgQualitySlider = document.getElementById('imgQualitySlider');
+      const runUpscaleBtn = document.getElementById('runUpscaleBtn');
+      const downloadUpscaleBtn = document.getElementById('downloadUpscaleBtn');
+      const imgProgressWrap = document.getElementById('imgProgressWrap');
+      const imgProgressLabel = document.getElementById('imgProgressLabel');
+      const imgProgressPct = document.getElementById('imgProgressPct');
+      const imgProgressFill = document.getElementById('imgProgressFill');
+
+      const compareContainer = document.getElementById('compareContainer');
+      const beforeCanvas = document.getElementById('compareBeforeCanvas');
+      const afterCanvas = document.getElementById('compareAfterCanvas');
+      const afterWrap = document.getElementById('compareAfterWrap');
+      const compareHandle = document.getElementById('compareHandle');
+
+      const origStat = document.getElementById('origStat');
+      const outStat = document.getElementById('outStat');
+      const sizeStat = document.getElementById('sizeStat');
+      const upscaleBadge = document.getElementById('upscaleBadge');
+
+      let sourceImage = null;
+      let upscaledCanvasFull = null;
+      let upscaledBlob = null;
+      let selectedScale = 2;
+
+      function syncSliderLabels() {
+        document.getElementById('denoiseVal').textContent = denoiseSlider.value + '%';
+        document.getElementById('sharpVal').textContent = sharpSlider.value + '%';
+        const cVal = Number(contrastSlider.value);
+        document.getElementById('contrastVal').textContent = (cVal >= 0 ? '+' : '') + cVal + '%';
+        const sVal = Number(satSlider.value);
+        document.getElementById('satVal').textContent = (sVal >= 0 ? '+' : '') + sVal + '%';
+        document.getElementById('imgQualityVal').textContent = imgQualitySlider.value + '%';
+      }
+
+      [denoiseSlider, sharpSlider, contrastSlider, satSlider, imgQualitySlider].forEach((s) => {
+        s.addEventListener('input', syncSliderLabels);
+      });
+
+      upscaleModeSelect.addEventListener('change', () => {
+        const mode = upscaleModeSelect.value;
+        if (mode === 'photo') {
+          denoiseSlider.value = '28';
+          sharpSlider.value = '52';
+          contrastSlider.value = '8';
+          satSlider.value = '4';
+        } else if (mode === 'illustration') {
+          denoiseSlider.value = '45';
+          sharpSlider.value = '74';
+          contrastSlider.value = '14';
+          satSlider.value = '10';
+        } else {
+          denoiseSlider.value = '55';
+          sharpSlider.value = '90';
+          contrastSlider.value = '22';
+          satSlider.value = '0';
+        }
+        syncSliderLabels();
+      });
+
+      scaleRow.querySelectorAll('.chip-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedScale = Number(btn.getAttribute('data-scale')) || 2;
+          scaleRow.querySelectorAll('.chip-btn').forEach((b) => b.classList.toggle('active', b === btn));
+          if (sourceImage) {
+            const outW = Math.min(8192, sourceImage.width * selectedScale);
+            const outH = Math.min(8192, sourceImage.height * selectedScale);
+            outStat.textContent = `${outW}×${outH} px (Siap)`;
+          }
+        });
+      });
+
+      // Drag & drop upload
+      dropzone.addEventListener('click', () => fileInput.click());
+      dropzone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') fileInput.click();
+      });
+      dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) loadUploadedImage(file);
+      });
+      fileInput.addEventListener('change', () => {
+        if (fileInput.files && fileInput.files[0]) loadUploadedImage(fileInput.files[0]);
+      });
+
+      function loadUploadedImage(file) {
+        if (!file.type.startsWith('image/')) {
+          showToast('Pilih file gambar (PNG, JPG, atau WebP).');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            sourceImage = img;
+            upscaledCanvasFull = null;
+            upscaledBlob = null;
+            downloadUpscaleBtn.disabled = true;
+            drawBeforePreview(img);
+            const mp = ((img.width * img.height) / 1e6).toFixed(2);
+            origStat.textContent = `${img.width}×${img.height} (${mp} MP)`;
+            const outW = Math.min(8192, img.width * selectedScale);
+            const outH = Math.min(8192, img.height * selectedScale);
+            outStat.textContent = `${outW}×${outH} (Target)`;
+            sizeStat.textContent = formatBytes(file.size) + ' (Asli)';
+            upscaleBadge.textContent = 'Klik "Proses Upscale"';
+            showToast('Gambar dimuat! Siap di-upscale.');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function drawBeforePreview(img) {
+        beforeCanvas.width = img.width;
+        beforeCanvas.height = img.height;
+        const bCtx = beforeCanvas.getContext('2d');
+        bCtx.imageSmoothingEnabled = false;
+        bCtx.clearRect(0, 0, img.width, img.height);
+        bCtx.drawImage(img, 0, 0);
+
+        afterCanvas.width = img.width;
+        afterCanvas.height = img.height;
+        const aCtx = afterCanvas.getContext('2d');
+        aCtx.clearRect(0, 0, img.width, img.height);
+        aCtx.drawImage(img, 0, 0);
+      }
+
+      // Generate a crisp demo graphic so user can try immediately
+      function createDemoImage() {
+        const c = document.createElement('canvas');
+        c.width = 480;
+        c.height = 300;
+        const ctx = c.getContext('2d');
+
+        const bg = ctx.createLinearGradient(0, 0, 480, 300);
+        bg.addColorStop(0, '#0f172a');
+        bg.addColorStop(0.55, '#1e293b');
+        bg.addColorStop(1, '#0c4a6e');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 480, 300);
+
+        // Mountain silhouette + sun
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(365, 92, 42, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#0f766e';
+        ctx.beginPath();
+        ctx.moveTo(0, 300);
+        ctx.lineTo(130, 150);
+        ctx.lineTo(260, 235);
+        ctx.lineTo(350, 165);
+        ctx.lineTo(480, 250);
+        ctx.lineTo(480, 300);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '800 32px Inter, sans-serif';
+        ctx.fillText('DEMO STOCK', 34, 88);
+        ctx.fillStyle = '#6ee7b7';
+        ctx.font = '600 15px Inter, sans-serif';
+        ctx.fillText('480×300 → Upscale ke 2× / 4×', 36, 114);
+
+        const img = new Image();
+        img.onload = () => {
+          sourceImage = img;
+          drawBeforePreview(img);
+          origStat.textContent = '480×300 (0.14 MP)';
+          outStat.textContent = `${480 * selectedScale}×${300 * selectedScale} (Target)`;
+          sizeStat.textContent = 'Demo Canvas';
+          upscaleBadge.textContent = 'Klik "Proses Upscale"';
+        };
+        img.src = c.toDataURL('image/png');
+      }
+
+      loadDemoImageBtn.addEventListener('click', () => {
+        createDemoImage();
+        showToast('Gambar demo dimuat!');
+      });
+
+      // Multi-step progressive upscale + convolution unsharp mask + color adjustments
+      function progressiveUpscale(img, targetW, targetH) {
+        let curW = img.width;
+        let curH = img.height;
+        let curCanvas = document.createElement('canvas');
+        curCanvas.width = curW;
+        curCanvas.height = curH;
+        curCanvas.getContext('2d').drawImage(img, 0, 0);
+
+        while (curW * 1.5 < targetW || curH * 1.5 < targetH) {
+          const nextW = Math.min(targetW, Math.round(curW * 1.5));
+          const nextH = Math.min(targetH, Math.round(curH * 1.5));
+          const step = document.createElement('canvas');
+          step.width = nextW;
+          step.height = nextH;
+          const sCtx = step.getContext('2d');
+          sCtx.imageSmoothingEnabled = true;
+          sCtx.imageSmoothingQuality = 'high';
+          sCtx.drawImage(curCanvas, 0, 0, nextW, nextH);
+          curCanvas = step;
+          curW = nextW;
+          curH = nextH;
+        }
+
+        const out = document.createElement('canvas');
+        out.width = targetW;
+        out.height = targetH;
+        const oCtx = out.getContext('2d');
+        oCtx.imageSmoothingEnabled = true;
+        oCtx.imageSmoothingQuality = 'high';
+        oCtx.drawImage(curCanvas, 0, 0, targetW, targetH);
+        return out;
+      }
+
+      function applySharpenAndColor(canvas, denoiseAmt, sharpAmt, contrastPct, satPct) {
+        const w = canvas.width;
+        const h = canvas.height;
+        const ctx = canvas.getContext('2d');
+
+        // Build a soft-blurred reference canvas using browser's hardware-accelerated Gaussian filter
+        let blurData = null;
+        if (sharpAmt > 1 || denoiseAmt > 1) {
+          const bCanvas = document.createElement('canvas');
+          bCanvas.width = w;
+          bCanvas.height = h;
+          const bCtx = bCanvas.getContext('2d');
+          const radius = Math.max(0.8, Math.min(2.6, Math.max(w, h) / 1400));
+          try {
+            bCtx.filter = `blur(${radius.toFixed(2)}px)`;
+          } catch (_) {}
+          bCtx.drawImage(canvas, 0, 0);
+          blurData = bCtx.getImageData(0, 0, w, h).data;
+        }
+
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const src = imgData.data;
+        const dst = new Uint8ClampedArray(src.length);
+
+        const dStrength = denoiseAmt / 100;
+        const sStrength = (sharpAmt / 100) * 1.65;
+        const edgeThreshold = 10 + dStrength * 26;
+        const contrastFactor = 1 + contrastPct / 100;
+        const satFactor = 1 + satPct / 100;
+
+        for (let i = 0; i < src.length; i += 4) {
+          let r = src[i];
+          let g = src[i + 1];
+          let b = src[i + 2];
+
+          if (blurData) {
+            const br = blurData[i];
+            const bg = blurData[i + 1];
+            const bb = blurData[i + 2];
+            const diffR = r - br;
+            const diffG = g - bg;
+            const diffB = b - bb;
+            const mag = (Math.abs(diffR) + Math.abs(diffG) + Math.abs(diffB)) / 3;
+
+            if (dStrength > 0.01 && mag < edgeThreshold) {
+              // Edge-aware smoothing: reduce flat JPEG/grain noise without blurring strong edges
+              const blend = dStrength * (1 - mag / edgeThreshold) * 0.72;
+              r = r + (br - r) * blend;
+              g = g + (bg - g) * blend;
+              b = b + (bb - b) * blend;
+            } else if (sStrength > 0.01 && mag >= 2.5) {
+              // True multi-scale unsharp mask (crisp edges, controlled halo)
+              r = r + diffR * sStrength;
+              g = g + diffG * sStrength;
+              b = b + diffB * sStrength;
+            }
+          }
+
+          if (contrastPct !== 0) {
+            r = (r - 128) * contrastFactor + 128;
+            g = (g - 128) * contrastFactor + 128;
+            b = (b - 128) * contrastFactor + 128;
+          }
+
+          if (satPct !== 0) {
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            r = lum + (r - lum) * satFactor;
+            g = lum + (g - lum) * satFactor;
+            b = lum + (b - lum) * satFactor;
+          }
+
+          dst[i] = r < 0 ? 0 : r > 255 ? 255 : r;
+          dst[i + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
+          dst[i + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+          dst[i + 3] = src[i + 3];
+        }
+        imgData.data.set(dst);
+        ctx.putImageData(imgData, 0, 0);
+      }
+
+      runUpscaleBtn.addEventListener('click', () => {
+        if (!sourceImage) {
+          showToast('Upload gambar atau muat contoh dulu.');
+          return;
+        }
+        let targetW = sourceImage.width * selectedScale;
+        let targetH = sourceImage.height * selectedScale;
+        const MAX_DIM = 8192;
+        if (Math.max(targetW, targetH) > MAX_DIM) {
+          const clamp = MAX_DIM / Math.max(targetW, targetH);
+          targetW = Math.round(targetW * clamp);
+          targetH = Math.round(targetH * clamp);
+          showToast('Ukuran dibatasi ke 8192px agar aman di browser.');
+        }
+
+        runUpscaleBtn.disabled = true;
+        imgProgressWrap.classList.add('visible');
+        imgProgressLabel.textContent = `Resampling ke ${targetW}×${targetH}...`;
+        imgProgressFill.style.width = '30%';
+        imgProgressPct.textContent = '30%';
+
+        setTimeout(() => {
+          const outCanvas = progressiveUpscale(sourceImage, targetW, targetH);
+          imgProgressLabel.textContent = 'Menerapkan Unsharp Mask & Clarity...';
+          imgProgressFill.style.width = '70%';
+          imgProgressPct.textContent = '70%';
+
+          setTimeout(() => {
+            applySharpenAndColor(
+              outCanvas,
+              Number(denoiseSlider.value),
+              Number(sharpSlider.value),
+              Number(contrastSlider.value),
+              Number(satSlider.value)
+            );
+            upscaledCanvasFull = outCanvas;
+
+            // Update after comparison canvas
+            afterCanvas.width = targetW;
+            afterCanvas.height = targetH;
+            afterCanvas.getContext('2d').drawImage(outCanvas, 0, 0);
+
+            const mime = imgFormatSelect.value;
+            const q = Number(imgQualitySlider.value) / 100;
+            outCanvas.toBlob((blob) => {
+              upscaledBlob = blob;
+              const mp = ((targetW * targetH) / 1e6).toFixed(2);
+              outStat.textContent = `${targetW}×${targetH} (${mp} MP)`;
+              sizeStat.textContent = blob ? formatBytes(blob.size) : '—';
+              upscaleBadge.textContent = `Selesai ${selectedScale}× • Geser slider`;
+              downloadUpscaleBtn.disabled = !blob;
+              imgProgressLabel.textContent = 'Upscale selesai!';
+              imgProgressFill.style.width = '100%';
+              imgProgressPct.textContent = '100%';
+              runUpscaleBtn.disabled = false;
+              showToast(`Gambar berhasil di-upscale ke ${targetW}×${targetH}!`);
+            }, mime, q);
+          }, 40);
+        }, 40);
+      });
+
+      downloadUpscaleBtn.addEventListener('click', () => {
+        if (!upscaledBlob || !upscaledCanvasFull) return;
+        const mime = imgFormatSelect.value;
+        const ext = mime === 'image/jpeg' ? 'jpg' : mime === 'image/webp' ? 'webp' : 'png';
+        const url = URL.createObjectURL(upscaledBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `StockForge_Upscale_${upscaledCanvasFull.width}x${upscaledCanvasFull.height}.${ext}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      });
+
+      // Interactive Before/After split slider
+      let isSliding = false;
+      function setSplit(clientX) {
+        const rect = compareContainer.getBoundingClientRect();
+        let pct = ((clientX - rect.left) / rect.width) * 100;
+        pct = Math.max(2, Math.min(98, pct));
+        afterWrap.style.clipPath = `inset(0 0 0 ${pct}%)`;
+        compareHandle.style.left = pct + '%';
+      }
+      compareContainer.addEventListener('pointerdown', (e) => {
+        isSliding = true;
+        compareContainer.setPointerCapture(e.pointerId);
+        setSplit(e.clientX);
+      });
+      compareContainer.addEventListener('pointermove', (e) => {
+        if (!isSliding) return;
+        setSplit(e.clientX);
+      });
+      compareContainer.addEventListener('pointerup', () => { isSliding = false; });
+
+      // Load demo image immediately so Tab 2 opens rich & ready
+      createDemoImage();
+    })();
+  </script>
+</body>
+</html>
